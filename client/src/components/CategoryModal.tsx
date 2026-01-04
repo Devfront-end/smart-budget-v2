@@ -1,13 +1,19 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import axios from 'axios'
 
 interface Category {
     id: string
     name: string
     color: string
 }
+
+// Configure Axios Base URL (assuming proxy or CORS setup, running on 3001)
+const api = axios.create({
+    baseURL: 'http://localhost:3001/api'
+});
 
 const COLORS = [
     'bg-red-500', 'bg-orange-500', 'bg-amber-500', 'bg-yellow-500',
@@ -18,28 +24,50 @@ const COLORS = [
 ]
 
 export default function CategoryModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-    const [categories, setCategories] = useState<Category[]>([
-        { id: '1', name: 'Alimentation', color: 'bg-green-500' },
-        { id: '2', name: 'Transport', color: 'bg-blue-500' },
-        { id: '3', name: 'Loisirs', color: 'bg-purple-500' },
-    ])
+    const [categories, setCategories] = useState<Category[]>([])
     const [newCategoryName, setNewCategoryName] = useState('')
     const [selectedColor, setSelectedColor] = useState(COLORS[0])
+    const [isLoading, setIsLoading] = useState(false)
 
-    const handleAddCategory = (e: React.FormEvent) => {
+    // Fetch categories when modal opens
+    useEffect(() => {
+        if (isOpen) {
+            fetchCategories();
+        }
+    }, [isOpen])
+
+    const fetchCategories = async () => {
+        try {
+            const res = await api.get('/categories');
+            setCategories(res.data);
+        } catch (err) {
+            console.error("Error fetching categories:", err);
+        }
+    }
+
+    const handleAddCategory = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!newCategoryName.trim()) return
 
-        const newCategory = {
-            id: crypto.randomUUID(),
-            name: newCategoryName,
-            color: selectedColor
-        }
+        setIsLoading(true);
+        try {
+            const res = await api.post('/categories', {
+                name: newCategoryName,
+                color: selectedColor,
+                type: 'EXPENSE' // Default for now
+            });
 
-        setCategories([...categories, newCategory])
-        setNewCategoryName('')
-        // Randomize next color selection for variety
-        setSelectedColor(COLORS[Math.floor(Math.random() * COLORS.length)])
+            // Add to local list
+            setCategories([...categories, res.data]);
+            setNewCategoryName('')
+            setSelectedColor(COLORS[Math.floor(Math.random() * COLORS.length)])
+
+        } catch (err) {
+            console.error("Error creating category:", err);
+            alert("Erreur lors de la création");
+        } finally {
+            setIsLoading(false);
+        }
     }
 
     return (
@@ -96,10 +124,14 @@ export default function CategoryModal({ isOpen, onClose }: { isOpen: boolean; on
                                             />
                                             <button
                                                 type="submit"
-                                                disabled={!newCategoryName.trim()}
-                                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md active:scale-95"
+                                                disabled={!newCategoryName.trim() || isLoading}
+                                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md active:scale-95 flex items-center justify-center"
                                             >
-                                                <PlusIcon className="h-5 w-5" />
+                                                {isLoading ? (
+                                                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                                ) : (
+                                                    <PlusIcon className="h-5 w-5" />
+                                                )}
                                             </button>
                                         </div>
                                     </div>
@@ -145,7 +177,7 @@ export default function CategoryModal({ isOpen, onClose }: { isOpen: boolean; on
                                             </motion.div>
                                         ))}
                                     </AnimatePresence>
-                                    {categories.length === 0 && (
+                                    {!isLoading && categories.length === 0 && (
                                         <p className="text-center text-gray-500 text-sm py-4 italic">Aucune catégorie pour le moment</p>
                                     )}
                                 </div>

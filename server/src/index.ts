@@ -2,20 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
-
-import { Pool } from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { prisma } from './db';
+import routes from './routes';
 
 dotenv.config();
-const app = express();
-const connectionString = `${process.env.DATABASE_URL}`;
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
-const PORT = process.env.PORT || 3001;
 
-import routes from './routes';
+const app = express();
+const PORT = process.env.PORT || 3001;
 
 // Security and Middleware
 app.use(helmet());
