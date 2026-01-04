@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String?
+  currency  String   @default("EUR")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  accounts     BankAccount[]
+  transactions Transaction[]
+  categories   Category[]
+  budgets      Budget[]
+}
+
+model BankAccount {
+  id           String        @id @default(uuid())
+  name         String
+  type         String        // Checking, Savings, etc.
+  balance      Decimal       @default(0)
+  color        String?       // Hex code for UI
+  userId       String
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+  
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Category {
+  id           String        @id @default(uuid())
+  name         String
+  type         String        // EXPENSE or INCOME
+  icon         String?
+  color        String?
+  userId       String
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@unique([userId, name, type])
+}
+
+model Transaction {
+  id          String      @id @default(uuid())
+  amount      Decimal
+  description String
+  date        DateTime
+  type        String      // EXPENSE, INCOME, TRANSFER
+  status      String      @default("CONFIRMED") // PENDING, CONFIRMED
+  
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  
+  accountId   String
+  account     BankAccount @relation(fields: [accountId], references: [id])
+  
+  categoryId  String?
+  category    Category?   @relation(fields: [categoryId], references: [id])
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([userId, date])
+}
+
+model Budget {
+  id         String   @id @default(uuid())
+  limit      Decimal
+  alertThreshold Decimal?
+  
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
