@@ -64,6 +64,81 @@ router.post('/categories', async (req, res) => {
 });
 
 
+// --- Transactions ---
+
+// List Transactions
+router.get('/transactions', async (req, res) => {
+  try {
+    const userId = await getUserId();
+    const transactions = await prisma.transaction.findMany({
+      where: { userId },
+      include: { category: true, account: true },
+      orderBy: { date: 'desc' },
+      take: 20 // Limit to 20 recent
+    });
+    res.json(transactions);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to fetch transactions' });
+  }
+});
+
+// Create Transaction
+router.post('/transactions', async (req, res) => {
+  try {
+    const userId = await getUserId();
+    const { amount, description, date, type, categoryId } = req.body;
+
+    if (!amount || !description || !type) {
+      res.status(400).json({ error: 'Missing required fields' });
+      return;
+    }
+
+    // Get default account (first one found)
+    const account = await prisma.bankAccount.findFirst({
+      where: { userId }
+    });
+
+    if (!account) {
+      res.status(400).json({ error: 'No bank account found. Please contact support.' });
+      return;
+    }
+
+    const transaction = await prisma.transaction.create({
+      data: {
+        amount: parseFloat(amount),
+        description,
+        date: new Date(date),
+        type, // EXPENSE or INCOME
+        status: 'CONFIRMED',
+        userId,
+        accountId: account.id,
+        categoryId: categoryId || null
+      },
+      include: { category: true }
+    });
+
+    // Update Account Balance
+    if (type === 'EXPENSE') {
+      await prisma.bankAccount.update({
+        where: { id: account.id },
+        data: { balance: { decrement: parseFloat(amount) } }
+      });
+    } else if (type === 'INCOME') {
+      await prisma.bankAccount.update({
+        where: { id: account.id },
+        data: { balance: { increment: parseFloat(amount) } }
+      });
+    }
+
+    res.json(transaction);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to create transaction' });
+  }
+});
+
+
 // Auth Routes (Placeholder)
 router.post('/auth/register', (req, res) => {
   res.status(501).json({ message: 'Not implemented' });

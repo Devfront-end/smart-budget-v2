@@ -27,6 +27,22 @@ async function main() {
     })
 
     console.log({ user })
+
+    // Create a default bank account if it doesn't exist
+    const account = await prisma.bankAccount.createMany({
+        data: [
+            {
+                name: 'Main Account',
+                type: 'Checking',
+                balance: 1000,
+                userId: user.id,
+                color: '#3b82f6' // Blue-500
+            }
+        ],
+        skipDuplicates: true
+    })
+
+    console.log({ account })
 }
 
 main()
